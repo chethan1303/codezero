@@ -10,6 +10,10 @@ Tailwind CSS v4 is configured with the Vite plugin. Add utility classes in your 
 
 shadcn/ui is initialized for JavaScript with the `@/*` alias mapped to `src/`. Add components with `npx shadcn@latest add <component>` from this directory; generated components use `.jsx`.
 
+## Resident authentication
+
+The `/register` and `/login` routes use the Express API through the Vite `/api` proxy. Run `npm run dev` from this directory to start both Vite and the backend in development; the backend loads its configuration from `backend/.env`. Resident passwords must be at least 12 characters, include lowercase, uppercase, numeric, and special characters, contain no whitespace, and use no more than 72 UTF-8 bytes. The browser displays the requirements and current strength; the server enforces the same rules. Auth state is restored from the HttpOnly cookie.
+
 Currently, two official plugins are available:
 
 - [@vitejs/plugin-react](https://github.com/vitejs/vite-plugin-react/blob/main/packages/plugin-react) uses [Oxc](https://oxc.rs)

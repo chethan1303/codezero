@@ -24,7 +24,8 @@ The API listens on port 5000 by default. The Vite development server proxies `/a
 - `GET /api/auth/me` — return the signed-in user
 - `GET /api/health` — API health check
 
-Auth responses include only the user's ID, name, and email. The token is not exposed to browser JavaScript.
+Auth responses include only the user's ID, name, email, room number, and role. The token is not exposed to browser JavaScript.
+Resident registration requires a name, unique email, room number, and a password of at least 12 characters containing lowercase, uppercase, numeric, and special characters, without whitespace. Passwords are limited to 72 UTF-8 bytes to match bcrypt's limit. Public registration always assigns the `Resident` role.
 
 ## Planned feature structure
 

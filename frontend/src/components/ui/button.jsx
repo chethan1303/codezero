@@ -54,4 +54,6 @@ function Button({
   )
 }
 
+// Keep shadcn's reusable variants export; it is not a React component.
+// eslint-disable-next-line react-refresh/only-export-components
 export { Button, buttonVariants }
