@@ -4,6 +4,7 @@ import { Eye, EyeOff } from 'lucide-react'
 import { Button } from '../../../components/ui/button.jsx'
 import { Input } from '../../../components/ui/input.jsx'
 import { Label } from '../../../components/ui/label.jsx'
+import { RoomNumberField } from '../../../components/RoomNumberField.jsx'
 import { ApiError } from '../../../shared/lib/apiClient.js'
 import { useAuth } from '../hooks/useAuth.js'
 import { getPasswordStrength } from '../utils/passwordStrength.js'
@@ -15,6 +16,8 @@ export function AuthForm({ mode }) {
   const [password, setPassword] = useState('')
   const [showPassword, setShowPassword] = useState(false)
   const [showConfirmPassword, setShowConfirmPassword] = useState(false)
+  const [roomBlock, setRoomBlock] = useState('A')
+  const [roomDigits, setRoomDigits] = useState('')
   const [error, setError] = useState('')
   const [isSubmitting, setIsSubmitting] = useState(false)
   const strength = getPasswordStrength(password)
@@ -25,7 +28,14 @@ export function AuthForm({ mode }) {
     setIsSubmitting(true)
 
     const values = Object.fromEntries(new FormData(event.currentTarget).entries())
-    const { confirmPassword, ...credentials } = values
+    const credentials = { ...values }
+    const confirmPassword = credentials.confirmPassword
+    delete credentials.confirmPassword
+    if (isRegister) {
+      credentials.roomNo = `${credentials.roomBlock}-${credentials.roomDigits}`
+      delete credentials.roomBlock
+      delete credentials.roomDigits
+    }
 
     if (isRegister && credentials.password !== confirmPassword) {
       setError('Passwords do not match')
@@ -34,12 +44,15 @@ export function AuthForm({ mode }) {
     }
 
     try {
+      let authenticatedUser
       if (isRegister) {
-        await register(credentials)
+        authenticatedUser = await register(credentials)
       } else {
-        await login(credentials)
+        authenticatedUser = await login(credentials)
       }
-      navigate('/account', { replace: true })
+      navigate(authenticatedUser.role === 'Admin' ? '/admin' : '/account', {
+        replace: true,
+      })
     } catch (requestError) {
       setError(requestError instanceof ApiError ? requestError.message : 'Unable to complete your request')
     } finally {
@@ -97,18 +110,13 @@ export function AuthForm({ mode }) {
             />
           </div>
           {isRegister && (
-            <div className="space-y-2">
-              <Label htmlFor="roomNo">Room number</Label>
-              <Input
-                autoComplete="off"
-                id="roomNo"
-                maxLength={20}
-                name="roomNo"
-                pattern={'[A-Za-z0-9][A-Za-z0-9 \\x2d]{0,19}'}
-                required
-                title="Use letters, numbers, spaces, or hyphens."
-              />
-            </div>
+            <RoomNumberField
+              block={roomBlock}
+              digits={roomDigits}
+              idPrefix="registration-room"
+              onBlockChange={setRoomBlock}
+              onDigitsChange={setRoomDigits}
+            />
           )}
           <div className="space-y-2">
             <Label htmlFor="password">Password</Label>

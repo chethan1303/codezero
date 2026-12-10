@@ -1,5 +1,6 @@
+import { normalizeRoomNumber, roomNumberPattern } from './roomNumber.js'
+
 const emailPattern = /^[^\s@]+@[^\s@]+\.[^\s@]+$/
-const roomNumberPattern = /^[A-Za-z0-9][A-Za-z0-9 -]{0,19}$/
 
 export function getPasswordErrors(password) {
   const errors = []
@@ -44,7 +45,7 @@ export function validateRegistrationInput(input = {}) {
   const errors = {}
   const name = typeof body.name === 'string' ? body.name.trim() : ''
   const email = typeof body.email === 'string' ? body.email.trim().toLowerCase() : ''
-  const roomNo = typeof body.roomNo === 'string' ? body.roomNo.trim() : ''
+  const roomNo = normalizeRoomNumber(body.roomNo)
   const password = body.password
 
   if (!name || name.length > 80) {
@@ -56,7 +57,7 @@ export function validateRegistrationInput(input = {}) {
   }
 
   if (!roomNumberPattern.test(roomNo)) {
-    errors.roomNo = 'Room number must use letters, numbers, spaces, or hyphens'
+    errors.roomNo = 'Room number must use a block letter and a three-digit number, such as B-204'
   }
 
   const passwordErrors = getPasswordErrors(password)
