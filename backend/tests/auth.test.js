@@ -10,7 +10,7 @@ test('registration normalizes email and creates resident-only input', () => {
   const result = validateRegistrationInput({
     name: ' Resident Name ',
     email: ' RESIDENT@example.com ',
-    roomNo: ' A-204 ',
+    roomNo: ' b 204 ',
     password: 'ResidentPass123!',
     role: 'Admin',
   })
@@ -19,7 +19,7 @@ test('registration normalizes email and creates resident-only input', () => {
   assert.deepEqual(result.values, {
     name: 'Resident Name',
     email: 'resident@example.com',
-    roomNo: 'A-204',
+    roomNo: 'B-204',
     password: 'ResidentPass123!',
   })
   assert.equal('role' in result.values, false)
@@ -29,7 +29,7 @@ test('registration rejects weak passwords', () => {
   const result = validateRegistrationInput({
     name: 'Resident',
     email: 'resident@example.com',
-    roomNo: '204',
+    roomNo: 'A-204',
     password: 'weakpass',
   })
 
@@ -52,12 +52,26 @@ test('registration rejects oversized UTF-8 passwords', () => {
   const result = validateRegistrationInput({
     name: 'Resident',
     email: 'resident@example.com',
-    roomNo: '204',
+    roomNo: 'A-204',
     password: `ResidentPass123!${'é'.repeat(40)}`,
   })
 
   assert.ok(result.errors.password)
   assert.ok(getPasswordErrors(result.values.password).some((error) => error.includes('72 UTF-8 bytes')))
+})
+
+test('registration canonicalizes equivalent room number formats', () => {
+  for (const roomNo of ['B-204', 'b204', ' B 204 ']) {
+    const result = validateRegistrationInput({
+      name: 'Resident',
+      email: 'resident@example.com',
+      roomNo,
+      password: 'ResidentPass123!',
+    })
+
+    assert.deepEqual(result.errors, {})
+    assert.equal(result.values.roomNo, 'B-204')
+  }
 })
 
 test('login accepts an existing password without reapplying signup policy', () => {

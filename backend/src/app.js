@@ -2,7 +2,9 @@ import cookieParser from 'cookie-parser'
 import cors from 'cors'
 import express from 'express'
 import helmet from 'helmet'
+import { adminRouter } from './routes/admin.js'
 import { authRouter } from './routes/auth.js'
+import { maintenanceRequestRouter } from './routes/maintenanceRequests.js'
 
 const clientUrl = process.env.CLIENT_URL || 'http://localhost:5173'
 
@@ -28,7 +30,7 @@ app.get('/api/health', (_request, response) => {
   response.json({ status: 'ok' })
 })
 
-app.use('/api/auth', (request, response, next) => {
+function requireClientOrigin(request, response, next) {
   const isMutation = ['POST', 'PUT', 'PATCH', 'DELETE'].includes(request.method)
   const origin = request.get('origin')
 
@@ -38,8 +40,11 @@ app.use('/api/auth', (request, response, next) => {
   }
 
   next()
-})
-app.use('/api/auth', authRouter)
+}
+
+app.use('/api/auth', requireClientOrigin, authRouter)
+app.use('/api/requests', requireClientOrigin, maintenanceRequestRouter)
+app.use('/api/admin', requireClientOrigin, adminRouter)
 
 app.use((_request, response) => {
   response.status(404).json({ message: 'Not found' })

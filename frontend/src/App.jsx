@@ -1,9 +1,12 @@
 import { BrowserRouter, Navigate, Route, Routes } from 'react-router-dom'
 import { AuthProvider } from './features/auth/context/AuthProvider.jsx'
-import { AccountPage } from './features/auth/pages/AccountPage.jsx'
 import { LoginPage } from './features/auth/pages/LoginPage.jsx'
 import { RegisterPage } from './features/auth/pages/RegisterPage.jsx'
+import { ResidentHomePage } from './features/requests/pages/ResidentHomePage.jsx'
+import { AdminDashboardPage } from './features/admin/pages/AdminDashboardPage.jsx'
+import { AdminRoomPage } from './features/admin/pages/AdminRoomPage.jsx'
 import { ProtectedRoute } from './shared/components/ProtectedRoute.jsx'
+import './features/requests/pages/resident-home.css'
 
 function App() {
   return (
@@ -15,8 +18,24 @@ function App() {
           <Route
             path="/account"
             element={(
-              <ProtectedRoute>
-                <AccountPage />
+              <ProtectedRoute requiredRole="Resident">
+                <ResidentHomePage />
+              </ProtectedRoute>
+            )}
+          />
+          <Route
+            path="/admin"
+            element={(
+              <ProtectedRoute requiredRole="Admin">
+                <AdminDashboardPage />
+              </ProtectedRoute>
+            )}
+          />
+          <Route
+            path="/admin/rooms/:roomNumber"
+            element={(
+              <ProtectedRoute requiredRole="Admin">
+                <AdminRoomPage />
               </ProtectedRoute>
             )}
           />
