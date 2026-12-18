@@ -5,6 +5,8 @@ import {
   listAdminNotifications,
   markAdminNotificationRead,
   getAdminRoomRequests,
+  getAdminRoomResidents,
+  getAdminResidenceMembers,
   getAdminRooms,
   getAdminStats,
   updateRequestReminderThreshold,
@@ -79,6 +81,34 @@ test('room details encode the room and serialize request filters', async () => {
     assert.equal(url.searchParams.get('status'), 'In Progress')
     assert.equal(url.searchParams.get('category'), 'Plumbing')
     assert.equal(url.searchParams.get('priority'), 'High')
+  } finally {
+    fetchMock.restore()
+  }
+})
+
+test('room residents use the selected room number in the API path', async () => {
+  const fetchMock = withFetch({ roomNumber: 'B-204', residents: [] })
+
+  try {
+    await getAdminRoomResidents('B 204')
+    assert.equal(
+      fetchMock.request.url,
+      '/api/admin/rooms/B%20204/residents',
+    )
+  } finally {
+    fetchMock.restore()
+  }
+})
+
+test('residence member request encodes the residence code in the API path', async () => {
+  const fetchMock = withFetch({ residenceCode: '001204', residents: [], admins: [] })
+
+  try {
+    await getAdminResidenceMembers('001204')
+    assert.equal(
+      fetchMock.request.url,
+      '/api/admin/residences/001204/members',
+    )
   } finally {
     fetchMock.restore()
   }

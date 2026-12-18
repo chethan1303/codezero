@@ -22,6 +22,7 @@ import {
 } from '@/components/ui/table'
 import { AdminLayout } from '@/features/admin/components/AdminLayout'
 import {
+  getAdminRoomResidents,
   getAdminRoomRequests,
   updateRequestReminderThreshold,
 } from '@/features/admin/services/adminService'
@@ -64,6 +65,15 @@ export function AdminRoomPage() {
   })
   const [refreshVersion, setRefreshVersion] = useState(0)
   const [room, setRoom] = useState(null)
+  const [residentState, setResidentState] = useState({
+    roomNumber: null,
+    residents: [],
+    error: '',
+  })
+  const residentsMatchRoom = residentState.roomNumber === roomNumber
+  const residents = residentsMatchRoom ? residentState.residents : []
+  const residentsError = residentsMatchRoom ? residentState.error : ''
+  const residentsLoading = !residentsMatchRoom
   const requestKey = JSON.stringify([roomNumber, filters, refreshVersion])
   const [loadedRequestKey, setLoadedRequestKey] = useState(null)
   const loading = loadedRequestKey !== requestKey
@@ -107,6 +117,34 @@ export function AdminRoomPage() {
       active = false
     }
   }, [roomNumber, filters, requestKey])
+
+  useEffect(() => {
+    let active = true
+
+    getAdminRoomResidents(roomNumber)
+      .then((result) => {
+        if (active) {
+          setResidentState({
+            roomNumber,
+            residents: result.residents ?? [],
+            error: '',
+          })
+        }
+      })
+      .catch((requestError) => {
+        if (active) {
+          setResidentState({
+            roomNumber,
+            residents: [],
+            error: requestError.message,
+          })
+        }
+      })
+
+    return () => {
+      active = false
+    }
+  }, [roomNumber])
 
   useEffect(() => {
     if (!selectedRequestId) return undefined
@@ -303,7 +341,8 @@ export function AdminRoomPage() {
           ))}
         </section>
 
-        <section className="space-y-4">
+        <div className="grid items-start gap-6 xl:grid-cols-[minmax(0,1fr)_20rem]">
+        <section className="min-w-0 space-y-4">
           <div className="flex flex-wrap items-end justify-between gap-3">
             <div>
               <h3 className="text-lg font-semibold">Reported problems</h3>
@@ -430,6 +469,47 @@ export function AdminRoomPage() {
             </Table>
           </div>
         </section>
+
+        <aside aria-labelledby="room-residents-heading" className="rounded-xl border bg-card">
+          <div className="border-b p-4">
+            <h3 id="room-residents-heading" className="font-semibold">
+              Residents
+              {!residentsLoading && !residentsError && (
+                <span className="ml-2 text-sm font-normal text-muted-foreground">
+                  ({residents.length})
+                </span>
+              )}
+            </h3>
+            <p className="mt-1 text-sm text-muted-foreground">
+              People registered in room {roomNumber}.
+            </p>
+          </div>
+          <div className="space-y-3 p-4">
+            {residentsLoading ? (
+              <p role="status" className="text-sm text-muted-foreground">
+                Loading residents...
+              </p>
+            ) : residentsError ? (
+              <p role="alert" className="text-sm text-destructive">
+                {residentsError}
+              </p>
+            ) : residents.length ? (
+              residents.map((resident) => (
+                <div key={resident.id} className="rounded-lg border p-3">
+                  <p className="font-medium">{resident.name}</p>
+                  <p className="mt-1 break-all text-sm text-muted-foreground">
+                    {resident.email}
+                  </p>
+                </div>
+              ))
+            ) : (
+              <p className="text-sm text-muted-foreground">
+                No residents registered for this room.
+              </p>
+            )}
+          </div>
+        </aside>
+        </div>
 
         <Sheet
           open={Boolean(selectedRequestId && selectedRequest)}

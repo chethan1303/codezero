@@ -12,7 +12,7 @@ shadcn/ui is initialized for JavaScript with the `@/*` alias mapped to `src/`. A
 
 ## Resident authentication
 
-The `/register` and `/login` routes use the Express API through the Vite `/api` proxy. Run `npm run dev` from this directory to start both Vite and the backend in development; the backend loads its configuration from `backend/.env`. Resident passwords must be at least 12 characters, include lowercase, uppercase, numeric, and special characters, contain no whitespace, and use no more than 72 UTF-8 bytes. The browser displays the requirements and current strength; the server enforces the same rules. Auth state is restored from the HttpOnly cookie.
+The `/register` and `/login` routes use the Express API through the Vite `/api` proxy. Run `npm run dev` from this directory to start both Vite and the backend in development; the backend loads its configuration from `backend/.env`. Resident registration requires a six-digit residence code, a room number, and a password of at least 12 characters with lowercase, uppercase, numeric, and special characters, no whitespace, and no more than 72 UTF-8 bytes. Enter the residence code as six digits; leading zeroes are significant. The browser displays password requirements and current strength, and the server enforces the same rules. Auth state is restored from the HttpOnly cookie.
 
 Currently, two official plugins are available:
 

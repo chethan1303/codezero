@@ -2,7 +2,7 @@ import { User } from '../models/User.js'
 
 export async function loadAuthenticatedUser(request, response, next) {
   try {
-    const user = await User.findById(request.userId).select('name email roomNo role')
+    const user = await User.findById(request.userId).select('name email residenceCode roomNo role')
 
     if (!user) {
       response.status(401).json({ message: 'Authentication required' })

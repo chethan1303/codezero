@@ -11,6 +11,7 @@ function publicUser(user) {
     id: user.id,
     name: user.name,
     email: user.email,
+    residenceCode: user.residenceCode,
     roomNo: user.roomNo,
     role: user.role,
   }
@@ -44,6 +45,7 @@ export async function register(request, response, next) {
     const user = await User.create({
       name: values.name,
       email: values.email,
+      residenceCode: values.residenceCode,
       roomNo: values.roomNo,
       passwordHash,
       role: 'Resident',
