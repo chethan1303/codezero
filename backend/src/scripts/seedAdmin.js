@@ -3,16 +3,16 @@ import bcrypt from 'bcryptjs'
 import mongoose from 'mongoose'
 import { User } from '../models/User.js'
 import { getPasswordErrors } from '../validators/authValidators.js'
-import { normalizeRoomNumber, roomNumberPattern } from '../validators/roomNumber.js'
+import { normalizeResidenceCode, residenceCodePattern } from '../validators/residenceCode.js'
 
 async function seedAdmin() {
-  const { MONGODB_URI, ADMIN_NAME, ADMIN_EMAIL, ADMIN_PASSWORD, ADMIN_ROOM_NO } = process.env
+  const { MONGODB_URI, ADMIN_NAME, ADMIN_EMAIL, ADMIN_PASSWORD, ADMIN_RESIDENCE_CODE } = process.env
   const missing = [
     ['MONGODB_URI', MONGODB_URI],
     ['ADMIN_NAME', ADMIN_NAME],
     ['ADMIN_EMAIL', ADMIN_EMAIL],
     ['ADMIN_PASSWORD', ADMIN_PASSWORD],
-    ['ADMIN_ROOM_NO', ADMIN_ROOM_NO],
+    ['ADMIN_RESIDENCE_CODE', ADMIN_RESIDENCE_CODE],
   ].filter(([, value]) => !value)
 
   if (missing.length > 0) {
@@ -21,7 +21,7 @@ async function seedAdmin() {
 
   const name = ADMIN_NAME.trim()
   const email = ADMIN_EMAIL.trim().toLowerCase()
-  const roomNo = normalizeRoomNumber(ADMIN_ROOM_NO)
+  const residenceCode = normalizeResidenceCode(ADMIN_RESIDENCE_CODE)
   const passwordErrors = getPasswordErrors(ADMIN_PASSWORD)
 
   if (!name || name.length > 80) {
@@ -30,8 +30,8 @@ async function seedAdmin() {
   if (!/^[^\s@]+@[^\s@]+\.[^\s@]+$/.test(email)) {
     throw new Error('ADMIN_EMAIL must be a valid email address')
   }
-  if (!roomNumberPattern.test(roomNo)) {
-    throw new Error('ADMIN_ROOM_NO must be a block letter and three digits, such as B-204')
+  if (!residenceCodePattern.test(residenceCode)) {
+    throw new Error('ADMIN_RESIDENCE_CODE must be exactly six digits')
   }
   if (passwordErrors.length > 0) {
     throw new Error(`ADMIN_PASSWORD is invalid: ${passwordErrors[0]}`)
@@ -52,7 +52,7 @@ async function seedAdmin() {
     await User.create({
       name,
       email,
-      roomNo,
+      residenceCode,
       passwordHash,
       role: 'Admin',
     })

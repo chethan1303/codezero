@@ -110,13 +110,30 @@ export function AuthForm({ mode }) {
             />
           </div>
           {isRegister && (
-            <RoomNumberField
-              block={roomBlock}
-              digits={roomDigits}
-              idPrefix="registration-room"
-              onBlockChange={setRoomBlock}
-              onDigitsChange={setRoomDigits}
-            />
+            <>
+              <div className="space-y-2">
+                <Label htmlFor="residenceCode">Residence code</Label>
+                <Input
+                  autoComplete="off"
+                  id="residenceCode"
+                  inputMode="numeric"
+                  maxLength={6}
+                  minLength={6}
+                  name="residenceCode"
+                  pattern="[0-9]{6}"
+                  placeholder="6-digit code"
+                  required
+                  type="text"
+                />
+              </div>
+              <RoomNumberField
+                block={roomBlock}
+                digits={roomDigits}
+                idPrefix="registration-room"
+                onBlockChange={setRoomBlock}
+                onDigitsChange={setRoomDigits}
+              />
+            </>
           )}
           <div className="space-y-2">
             <Label htmlFor="password">Password</Label>

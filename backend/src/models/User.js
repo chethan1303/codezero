@@ -1,4 +1,5 @@
 import mongoose from 'mongoose'
+import { normalizeResidenceCode, residenceCodePattern } from '../validators/residenceCode.js'
 import { normalizeRoomNumber, roomNumberPattern } from '../validators/roomNumber.js'
 
 const userSchema = new mongoose.Schema(
@@ -17,9 +18,18 @@ const userSchema = new mongoose.Schema(
       trim: true,
       maxlength: 254,
     },
-    roomNo: {
+    residenceCode: {
       type: String,
       required: true,
+      trim: true,
+      set: normalizeResidenceCode,
+      match: residenceCodePattern,
+    },
+    roomNo: {
+      type: String,
+      required() {
+        return this.role === 'Resident'
+      },
       trim: true,
       set: normalizeRoomNumber,
       match: roomNumberPattern,

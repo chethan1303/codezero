@@ -16,7 +16,9 @@ The backend is an Express API with MongoDB-backed email/password authentication.
 
 The API listens on port 5000 by default. The Vite development server proxies `/api` requests to it. Set `CLIENT_URL` to the frontend origin if it differs from `http://localhost:5173`.
 
-Create an admin account by setting `ADMIN_NAME`, `ADMIN_EMAIL`, `ADMIN_PASSWORD`, and `ADMIN_ROOM_NO` in the environment, then running `npm run seed:admin`. Admin passwords must meet the same password policy as resident registration. The seed command creates a new Admin only; it will not silently promote or modify an existing resident account.
+Create an admin account by setting `ADMIN_NAME`, `ADMIN_EMAIL`, `ADMIN_PASSWORD`, and `ADMIN_RESIDENCE_CODE` in the environment, then running `npm run seed:admin`. The residence code must be exactly six digits. Admin passwords must meet the same password policy as resident registration. The seed command creates a new Admin only; it will not silently promote or modify an existing resident account. Admin accounts do not have a room number.
+
+To assign a shared residence code to existing accounts, set `RESIDENCE_CODE` to the six-digit code and run `npm run migrate:residence-codes` deliberately after backing up the database. The migration updates existing Residents and Admins to that code and removes `roomNo` from Admin accounts; resident room numbers are left unchanged.
 
 ## Authentication API
 
@@ -26,8 +28,8 @@ Create an admin account by setting `ADMIN_NAME`, `ADMIN_EMAIL`, `ADMIN_PASSWORD`
 - `GET /api/auth/me` — return the signed-in user
 - `GET /api/health` — API health check
 
-Auth responses include only the user's ID, name, email, room number, and role. The token is not exposed to browser JavaScript.
-Resident registration requires a name, unique email, room number, and a password of at least 12 characters containing lowercase, uppercase, numeric, and special characters, without whitespace. Passwords are limited to 72 UTF-8 bytes to match bcrypt's limit. Public registration always assigns the `Resident` role.
+Auth responses include only the user's ID, name, email, residence code, room number (Residents only), and role. The token is not exposed to browser JavaScript.
+Resident registration requires a name, unique email, six-digit residence code, room number, and a password of at least 12 characters containing lowercase, uppercase, numeric, and special characters, without whitespace. Passwords are limited to 72 UTF-8 bytes to match bcrypt's limit. Public registration always assigns the `Resident` role.
 
 ## Maintenance requests API
 
@@ -99,6 +101,10 @@ Admin endpoints are grouped under `/api/admin`. The entire router requires an au
 | `GET /api/admin/stats` | Total requests, counts by status and category, and active High-priority count |
 | `POST /api/admin/insights` | Summary response with `aiAvailable` and `summary` |
 | `GET /api/admin/rooms?filter=active&search=&sort=urgent` | Room summaries; `filter` is `active` or `all`, `sort` is `urgent`, `recent`, or `total` |
+| `POST /api/admin/residents/bulk` | Create up to 20 resident test profiles with per-profile results |
+| `DELETE /api/admin/residents/cleanup` | Development only; remove residents and their associated test data, preserving Admin accounts |
+| `GET /api/admin/residences/:residenceCode/members` | List Residents and Admins assigned to a six-digit residence code |
+| `GET /api/admin/rooms/:roomNumber/residents` | List residents assigned to a room, with safe identity fields only |
 | `GET /api/admin/rooms/:roomNumber/requests?status=&category=&priority=` | Room summary and matching requests with resident details |
 | `PATCH /api/admin/requests/:id/reminder-threshold` | Set `{ "reminderAfterHours": 24 }` for a request; `0` disables reminders; accepted range is 0–8760 whole hours |
 | `GET /api/admin/notifications` | List recent resident reminders and the current admin's unread count |
@@ -107,6 +113,34 @@ Admin endpoints are grouped under `/api/admin`. The entire router requires an au
 Room summaries contain `roomNumber`, `totalCount`, `countsByStatus`, `activeRequestCount`, `activeHighPriorityCount`, and `lastReportedAt`. “Active” means `Open` or `In Progress`; `filter=active` includes rooms with at least one active request. Urgent sorting orders by active High-priority count, then active count and recency. Detail endpoint summary counts describe the whole room, while its optional filters apply only to the returned `requests` list.
 
 Each request has an admin-configurable `reminderAfterHours` threshold, defaulting to 24 hours. Residents can manually send one reminder per active status stage once that stage has lasted at least the configured threshold. The timer starts at the latest status-history entry and resets on a status change. A threshold of `0` disables reminders. Admin reminders appear in the dashboard bell; reading a reminder is tracked per admin. Request comments are shared between the resident and admins in chronological order.
+
+Bulk resident creation accepts a `residents` array of profiles with `name`, `email`, `roomNo`, and `password`, using the same validation rules as public registration. Valid profiles are created even when other entries fail; each result reports `created` or `failed`, with safe user details or validation/duplicate errors. The response never includes passwords or hashes, and each request is limited to 20 profiles.
+Each bulk profile must also include `residenceCode`, a six-digit string. It should be represented as a string to preserve leading zeroes.
+
+To clear development test data, set `NODE_ENV=development` and send `DELETE /api/admin/residents/cleanup` with an authenticated Admin cookie and JSON body `{ "confirmation": "DELETE_RESIDENTS" }`. This permanently deletes all Resident accounts, their maintenance requests, comments authored by them or attached to their requests, and associated admin reminders; Admin accounts and unrelated records are preserved. The response reports deletion counts. In any other environment, the route returns `404`.
+
+```json
+{
+  "residents": [
+    {
+      "name": "Test Resident One",
+      "email": "resident.one@example.test",
+      "residenceCode": "001204",
+      "roomNo": "B-204",
+      "password": "TestResident123!"
+    },
+    {
+      "name": "Test Resident Two",
+      "email": "resident.two@example.test",
+      "residenceCode": "001204",
+      "roomNo": "B-204",
+      "password": "TestResident456!"
+    }
+  ]
+}
+```
+
+`GET /api/admin/residences/:residenceCode/members` returns `{ "residenceCode": "001204", "residents": [], "admins": [] }`. Residents include their room number; Admins do not. This residence grouping is separate from room-based maintenance reports.
 
 No AI provider is currently configured. `POST /api/admin/insights` returns `aiAvailable: false` and a transparent data-based summary rather than presenting a non-AI fallback as generated AI output.
 

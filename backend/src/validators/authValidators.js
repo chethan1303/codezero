@@ -1,4 +1,5 @@
 import { normalizeRoomNumber, roomNumberPattern } from './roomNumber.js'
+import { normalizeResidenceCode, residenceCodePattern } from './residenceCode.js'
 
 const emailPattern = /^[^\s@]+@[^\s@]+\.[^\s@]+$/
 
@@ -45,6 +46,7 @@ export function validateRegistrationInput(input = {}) {
   const errors = {}
   const name = typeof body.name === 'string' ? body.name.trim() : ''
   const email = typeof body.email === 'string' ? body.email.trim().toLowerCase() : ''
+  const residenceCode = normalizeResidenceCode(body.residenceCode)
   const roomNo = normalizeRoomNumber(body.roomNo)
   const password = body.password
 
@@ -54,6 +56,10 @@ export function validateRegistrationInput(input = {}) {
 
   if (email.length > 254 || !emailPattern.test(email)) {
     errors.email = 'Enter a valid email address'
+  }
+
+  if (!residenceCodePattern.test(residenceCode)) {
+    errors.residenceCode = 'Residence code must be exactly six digits'
   }
 
   if (!roomNumberPattern.test(roomNo)) {
@@ -66,7 +72,7 @@ export function validateRegistrationInput(input = {}) {
   }
 
   return {
-    values: { name, email, roomNo, password },
+    values: { name, email, residenceCode, roomNo, password },
     errors,
   }
 }

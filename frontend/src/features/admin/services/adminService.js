@@ -20,6 +20,16 @@ export function getAdminRoomRequests(roomNumber, filters = {}) {
   return apiRequest(queryString ? `${path}?${queryString}` : path)
 }
 
+export function getAdminRoomResidents(roomNumber) {
+  const path = `/api/admin/rooms/${encodeURIComponent(roomNumber)}/residents`
+  return apiRequest(path)
+}
+
+export function getAdminResidenceMembers(residenceCode) {
+  const path = `/api/admin/residences/${encodeURIComponent(residenceCode)}/members`
+  return apiRequest(path)
+}
+
 export function getAdminInsights() {
   return apiRequest('/api/admin/insights', { method: 'POST' })
 }

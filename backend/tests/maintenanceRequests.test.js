@@ -186,12 +186,26 @@ test('user schema normalizes room values before persistence', async () => {
   const user = new User({
     name: 'Resident',
     email: 'resident@example.com',
+    residenceCode: '001204',
     roomNo: ' b 204 ',
     passwordHash: 'hash',
   })
 
   assert.equal(user.roomNo, 'B-204')
   await user.validate()
+})
+
+test('admin user schema requires a residence code but no room number', async () => {
+  const admin = new User({
+    name: 'Admin',
+    email: 'admin@example.com',
+    residenceCode: '001204',
+    passwordHash: 'hash',
+    role: 'Admin',
+  })
+
+  await admin.validate()
+  assert.equal(admin.roomNo, undefined)
 })
 
 test('admin role middleware accepts the persisted Admin role case-insensitively', () => {

@@ -40,6 +40,10 @@ export function AccountPage() {
             <dd className="font-medium">{user.email}</dd>
           </div>
           <div>
+            <dt className="text-muted-foreground">Residence code</dt>
+            <dd className="font-medium">{user.residenceCode}</dd>
+          </div>
+          <div>
             <dt className="text-muted-foreground">Room number</dt>
             <dd className="font-medium">{user.roomNo}</dd>
           </div>

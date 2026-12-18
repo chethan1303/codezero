@@ -32,6 +32,11 @@ export function AppSidebar({ user, onLogout, ...props }) {
       url: "/admin#rooms",
       icon: <Building2Icon />,
     },
+    {
+      name: "Residence members",
+      url: "/admin/residence",
+      icon: <Building2Icon />,
+    },
   ]
 
   return (
