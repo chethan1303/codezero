@@ -23,6 +23,7 @@ const validRequest = {
   category: 'Plumbing',
   priority: 'High',
   roomNumber: 'A-204',
+  phoneNumber: '+14155552671',
 }
 
 test('create validation accepts supported fields and trims text', () => {
@@ -48,6 +49,26 @@ test('request creation canonicalizes alternate room input formats', () => {
   assert.ok(validateCreateRequestInput({ ...validRequest, roomNumber: 'B-20' }).errors.roomNumber)
 })
 
+test('create validation requires and normalizes a contact phone number', () => {
+  const formattedPhone = validateCreateRequestInput({
+    ...validRequest,
+    phoneNumber: '+1 (415) 555-2671',
+  })
+  assert.deepEqual(formattedPhone.errors, {})
+  assert.equal(formattedPhone.values.phoneNumber, '+14155552671')
+  assert.ok(validateCreateRequestInput({
+    ...validRequest,
+    phoneNumber: '555-123',
+  }).errors.phoneNumber)
+  assert.ok(validateCreateRequestInput({
+    title: validRequest.title,
+    description: validRequest.description,
+    category: validRequest.category,
+    priority: validRequest.priority,
+    roomNumber: validRequest.roomNumber,
+  }).errors.phoneNumber)
+})
+
 test('create validation rejects invalid fields and unknown ownership fields', () => {
   const result = validateCreateRequestInput({
     ...validRequest,
@@ -65,6 +86,10 @@ test('update validation requires editable fields and disallows status changes', 
   assert.ok(validateUpdateRequestInput({}).errors.body)
   assert.ok(validateUpdateRequestInput({ status: 'Resolved' }).errors.status)
   assert.deepEqual(validateUpdateRequestInput({ title: 'Updated title' }).errors, {})
+  assert.deepEqual(
+    validateUpdateRequestInput({ phoneNumber: '(415) 555-2671' }).values.phoneNumber,
+    '4155552671',
+  )
 })
 
 test('query validation normalizes empty filters and validates paging', () => {
@@ -123,6 +148,24 @@ test('status transitions enforce role, ownership, and lifecycle', () => {
     targetStatus: 'In Progress',
     userRole: 'Admin',
     owner: false,
+  }), null)
+
+  for (const status of ['Uploading', 'Failed']) {
+    assert.equal(getStatusTransitionError({
+      currentStatus: 'Open',
+      targetStatus: 'In Progress',
+      userRole: 'Admin',
+      owner: false,
+      images: [{ status }],
+    }).statusCode, 409)
+  }
+
+  assert.equal(getStatusTransitionError({
+    currentStatus: 'Open',
+    targetStatus: 'In Progress',
+    userRole: 'Admin',
+    owner: false,
+    images: [{ status: 'Uploaded' }],
   }), null)
 
   assert.equal(getStatusTransitionError({
@@ -193,6 +236,26 @@ test('user schema normalizes room values before persistence', async () => {
 
   assert.equal(user.roomNo, 'B-204')
   await user.validate()
+})
+
+test('maintenance request schema requires a phone and allows at most four images', async () => {
+  const userId = new mongoose.Types.ObjectId()
+  const request = new MaintenanceRequest({
+    ...validRequest,
+    residentId: userId,
+    images: Array.from({ length: 4 }, () => ({ status: 'Uploading' })),
+  })
+  await request.validate()
+
+  request.images.push({ status: 'Uploading' })
+  await assert.rejects(request.validate(), (error) => Boolean(error.errors.images))
+
+  const missingPhone = new MaintenanceRequest({
+    ...validRequest,
+    phoneNumber: undefined,
+    residentId: userId,
+  })
+  await assert.rejects(missingPhone.validate(), (error) => Boolean(error.errors.phoneNumber))
 })
 
 test('admin user schema requires a residence code but no room number', async () => {

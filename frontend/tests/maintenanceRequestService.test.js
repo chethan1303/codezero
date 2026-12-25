@@ -10,6 +10,7 @@ import {
   updateMaintenanceRequest,
   updateMaintenanceRequestStatus,
   sendMaintenanceRequestReminder,
+  triageMaintenanceRequest,
 } from '../src/features/requests/services/maintenanceRequestService.js'
 
 function withFetch(responseBody, status = 200) {
@@ -95,11 +96,16 @@ test('create and update translate the form room field to roomNumber', async () =
   const fetchMock = withFetch({ _id: 'request-id', roomNumber: 'A-204' })
 
   try {
-    await createMaintenanceRequest({ title: 'Leak', roomNo: 'A-204' })
+    await createMaintenanceRequest({
+      title: 'Leak',
+      roomNo: 'A-204',
+      phoneNumber: '+14155552671',
+    })
     assert.equal(fetchMock.request.options.method, 'POST')
     assert.deepEqual(JSON.parse(fetchMock.request.options.body), {
       title: 'Leak',
       roomNumber: 'A-204',
+      phoneNumber: '+14155552671',
     })
 
     await updateMaintenanceRequest('request-id', { roomNo: 'B-10' })
@@ -108,6 +114,36 @@ test('create and update translate the form room field to roomNumber', async () =
     assert.deepEqual(JSON.parse(fetchMock.request.options.body), { roomNumber: 'B-10' })
   } finally {
     fetchMock.restore()
+  }
+})
+
+test('create submits selected images as multipart without setting a JSON content type', async () => {
+  const originalFetch = globalThis.fetch
+  const calls = []
+  globalThis.fetch = async (url, options) => {
+    calls.push({ url: String(url), options })
+    const body = calls.length === 1
+      ? { _id: 'request-id', roomNumber: 'A-204' }
+      : { _id: 'request-id', roomNumber: 'A-204', images: [{ status: 'Uploading' }] }
+    return new Response(JSON.stringify(body), { status: calls.length === 1 ? 201 : 202 })
+  }
+
+  try {
+    const image = new Blob(['image bytes'], { type: 'image/png' })
+    const result = await createMaintenanceRequest({
+      title: 'Leak',
+      roomNo: 'A-204',
+      phoneNumber: '+14155552671',
+      images: [image],
+    })
+
+    assert.equal(calls[0].url, '/api/requests')
+    assert.equal(calls[1].url, '/api/requests/request-id/images')
+    assert.equal(calls[1].options.body.getAll('images').length, 1)
+    assert.equal(calls[1].options.headers?.['Content-Type'], undefined)
+    assert.equal(result.images[0].status, 'Uploading')
+  } finally {
+    globalThis.fetch = originalFetch
   }
 })
 
@@ -156,6 +192,22 @@ test('resident reminder uses the request reminder endpoint', async () => {
     await sendMaintenanceRequestReminder('request-id')
     assert.equal(fetchMock.request.url, '/api/requests/request-id/reminders')
     assert.equal(fetchMock.request.options.method, 'POST')
+  } finally {
+    fetchMock.restore()
+  }
+})
+
+test('AI triage posts only the request description to the resident endpoint', async () => {
+  const fetchMock = withFetch({ aiAvailable: true, category: 'Electrical', priority: 'High' })
+
+  try {
+    const result = await triageMaintenanceRequest('Sparks are coming from the socket.')
+    assert.equal(fetchMock.request.url, '/api/requests/triage')
+    assert.equal(fetchMock.request.options.method, 'POST')
+    assert.deepEqual(JSON.parse(fetchMock.request.options.body), {
+      description: 'Sparks are coming from the socket.',
+    })
+    assert.equal(result.priority, 'High')
   } finally {
     fetchMock.restore()
   }

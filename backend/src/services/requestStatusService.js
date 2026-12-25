@@ -2,7 +2,13 @@ function failure(statusCode, message) {
   return { statusCode, message }
 }
 
-export function getStatusTransitionError({ currentStatus, targetStatus, userRole, owner }) {
+export function getStatusTransitionError({
+  currentStatus,
+  targetStatus,
+  userRole,
+  owner,
+  images = [],
+}) {
   if (targetStatus === 'In Progress' || targetStatus === 'Resolved') {
     if (userRole !== 'Admin') {
       return failure(403, 'Only admins can move requests to In Progress or Resolved')
@@ -13,6 +19,12 @@ export function getStatusTransitionError({ currentStatus, targetStatus, userRole
       || !['Open', 'In Progress'].includes(currentStatus)
     ) {
       return failure(409, `A request cannot move from ${currentStatus} to ${targetStatus}`)
+    }
+    if (
+      targetStatus === 'In Progress'
+      && images.some((image) => image.status !== 'Uploaded')
+    ) {
+      return failure(409, 'All request images must finish uploading before moving to In Progress')
     }
     return null
   }

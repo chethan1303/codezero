@@ -365,6 +365,8 @@ export async function getAdminRoomRequests({ roomNumber, filters }) {
       category: request.category,
       priority: request.priority,
       roomNumber: request.roomNumber,
+      phoneNumber: request.phoneNumber,
+      images: request.images,
       status: request.status,
       statusSince: request.statusSince,
       reminderAfterHours: request.reminderAfterHours ?? 24,

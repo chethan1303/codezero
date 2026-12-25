@@ -33,6 +33,7 @@ test('new maintenance requests default to a 24-hour reminder threshold', async (
     category: 'Plumbing',
     priority: 'High',
     roomNumber: 'A-204',
+    phoneNumber: '+14155552671',
     residentId,
     history: [{ status: 'Open', changedBy: residentId }],
   })

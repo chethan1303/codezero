@@ -16,6 +16,10 @@ The backend is an Express API with MongoDB-backed email/password authentication.
 
 The API listens on port 5000 by default. The Vite development server proxies `/api` requests to it. Set `CLIENT_URL` to the frontend origin if it differs from `http://localhost:5173`.
 
+AI features are optional and use an OpenAI-compatible chat-completions API. Set `AI_BASE_URL` to the provider's documented API base URL (not the `/chat/completions` path), `AI_API_KEY` to its key, and `AI_MODEL` to the model identifier. The server appends `/chat/completions`; verify the correct base URL and model name in your provider's documentation. These settings power both resident triage and admin insights. If configuration is missing or the provider fails, resident triage returns `aiAvailable: false` and admin insights return a data-based summary instead.
+
+Request image uploads use Cloudinary. Configure `CLOUDINARY_URL` in the backend environment using Cloudinary's `cloudinary://<api_key>:<api_secret>@<cloud_name>` format. The backend also supports the separate `CLOUDINARY_CLOUD_NAME`, `COULD_API_KEY`, and `CLOUDINARY_API_SECRET` variables. Keep credentials server-side and never expose them in frontend code.
+
 Create an admin account by setting `ADMIN_NAME`, `ADMIN_EMAIL`, `ADMIN_PASSWORD`, and `ADMIN_RESIDENCE_CODE` in the environment, then running `npm run seed:admin`. The residence code must be exactly six digits. Admin passwords must meet the same password policy as resident registration. The seed command creates a new Admin only; it will not silently promote or modify an existing resident account. Admin accounts do not have a room number.
 
 To assign a shared residence code to existing accounts, set `RESIDENCE_CODE` to the six-digit code and run `npm run migrate:residence-codes` deliberately after backing up the database. The migration updates existing Residents and Admins to that code and removes `roomNo` from Admin accounts; resident room numbers are left unchanged.
@@ -44,6 +48,8 @@ All request routes require the HttpOnly authentication cookie set by `POST /api/
 | `category` | string | `Plumbing`, `Electrical`, `HVAC`, `Appliance`, or `General` |
 | `priority` | string | `Low`, `Medium`, or `High` |
 | `roomNumber` | string | Required; normalized to `A-204` format (one uppercase block letter, hyphen, three digits) |
+| `phoneNumber` | string | Required; accepts common formatting, stores 7–15 digits and an optional leading `+` |
+| `images` | array | Response field; up to 4 images, each with upload status and Cloudinary metadata when uploaded |
 | `aiSuggestion` | string | Optional, max 2000 characters |
 | `aiAccepted` | boolean | Optional, defaults to `false` |
 
@@ -54,11 +60,13 @@ The server assigns `residentId`, `status` (`Open` on creation), timestamps, and 
 | Method and path | Access | Behavior |
 | --- | --- | --- |
 | `GET /api/requests` | Resident/Admin | Filter and page requests. Supports `status`, `category`, `priority`, `search`, `sort` (`date` or `priority`), `page`, and `limit` (1–100). Date sorting is newest first. |
-| `POST /api/requests` | Resident | Create a request; returns `201`. |
+| `POST /api/requests/triage` | Resident | Suggest a category and priority from `{ "description": "..." }`; description must be 20–2000 characters. Limited to 10 calls per minute. Returns `aiAvailable: false` if AI is unavailable. |
+| `POST /api/requests` | Resident | Create a request; `phoneNumber` is required. Returns `201`. |
+| `POST /api/requests/:id/images` | Owning Resident | Upload up to 4 JPEG, PNG, GIF, or WEBP images as multipart field `images` (10 MB max each). Returns `202` while background Cloudinary uploads run; poll `GET /api/requests/:id` for each image's `status` (`Uploading`, `Uploaded`, or `Failed`). Failed or uploads stuck in `Uploading` for over 10 minutes can be retried while the request is Open. |
 | `GET /api/requests/:id` | Owner/Admin | Return request details and status history. |
-| `PATCH /api/requests/:id` | Resident owner, while Open | Update one or more of `title`, `description`, `category`, `priority`, `roomNumber`. Admins receive `403`. |
+| `PATCH /api/requests/:id` | Resident owner, while Open | Update one or more of `title`, `description`, `category`, `priority`, `roomNumber`, `phoneNumber`. Admins receive `403`. |
 | `DELETE /api/requests/:id` | Resident owner, while Open | Delete the request; returns `204`. Admins receive `403`. |
-| `PATCH /api/requests/:id/status` | Role-based | Change status using `{ "status": "..." }`. Admins advance `Open → In Progress → Resolved`; the owning resident can close a Resolved request or reopen a Resolved/Closed request to Open. |
+| `PATCH /api/requests/:id/status` | Role-based | Change status using `{ "status": "..." }`. Admins advance `Open → In Progress → Resolved`; moving to `In Progress` is rejected until all image uploads succeed. The owning resident can close a Resolved request or reopen a Resolved/Closed request to Open. |
 | `GET /api/requests/:id/comments` | Owner/Admin | List comments in chronological order, including author details. |
 | `POST /api/requests/:id/comments` | Owner/Admin | Add a comment with `{ "content": "..." }`; returns `201`. Residents may comment only while the request is Open; admins may comment at any status. |
 | `POST /api/requests/:id/reminders` | Owning Resident | Remind admins about an Open or In Progress request after its configured time in the current stage; one reminder per stage. Returns `201`. |
@@ -142,7 +150,18 @@ To clear development test data, set `NODE_ENV=development` and send `DELETE /api
 
 `GET /api/admin/residences/:residenceCode/members` returns `{ "residenceCode": "001204", "residents": [], "admins": [] }`. Residents include their room number; Admins do not. This residence grouping is separate from room-based maintenance reports.
 
-No AI provider is currently configured. `POST /api/admin/insights` returns `aiAvailable: false` and a transparent data-based summary rather than presenting a non-AI fallback as generated AI output.
+`POST /api/admin/insights` returns a concise AI summary based on aggregate request counts when the provider is available. Only totals by status/category and the active high-priority count are sent; resident identities and request descriptions are not included. If AI is unavailable or its output is invalid, the endpoint returns `aiAvailable: false` and a transparent data-based summary instead of presenting a fallback as AI-generated.
+
+The resident request form offers an explicit AI suggestion action after the description reaches 20 characters. Suggestions only prefill editable category and priority fields. Only the description is sent as resident-provided content; residents are reminded not to include personal details. Model output is schema-validated, and hazard keywords such as sparks, gas, smoke, and water near electrical equipment force High priority independently of the model.
+
+### Triage evaluation
+
+Run the labeled, locally-authored evaluation set with `npm run eval:triage`. It reports category accuracy, priority accuracy, and fallback count over 20 examples; unavailable/invalid model responses count as incorrect in both accuracy figures. Record results only from completed runs with the provider configuration used noted alongside them.
+The recorded run below had no provider configured, so its 0% scores are fallback counts, not a model-quality baseline. Re-run after configuring a provider before drawing conclusions about model accuracy or comparing prompt versions.
+
+| Prompt version | Category accuracy | Priority accuracy | Fallbacks | Provider/model |
+| --- | ---: | ---: | ---: | --- |
+| Current safety-aware prompt | 0% (0/20) | 0% (0/20) | 20/20 | No provider configured for this run |
 
 ### Room-number normalization and tradeoffs
 

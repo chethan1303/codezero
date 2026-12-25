@@ -27,6 +27,32 @@ const historyEntrySchema = new mongoose.Schema(
   { _id: false },
 )
 
+const requestImageSchema = new mongoose.Schema({
+  publicId: {
+    type: String,
+    trim: true,
+  },
+  secureUrl: {
+    type: String,
+    trim: true,
+  },
+  status: {
+    type: String,
+    enum: ['Uploading', 'Uploaded', 'Failed'],
+    required: true,
+  },
+  startedAt: {
+    type: Date,
+    required: true,
+    default: Date.now,
+  },
+  format: String,
+  bytes: {
+    type: Number,
+    min: 0,
+  },
+})
+
 const maintenanceRequestSchema = new mongoose.Schema(
   {
     title: {
@@ -57,6 +83,20 @@ const maintenanceRequestSchema = new mongoose.Schema(
       trim: true,
       set: normalizeRoomNumber,
       match: roomNumberPattern,
+    },
+    phoneNumber: {
+      type: String,
+      required: true,
+      trim: true,
+      maxlength: 16,
+    },
+    images: {
+      type: [requestImageSchema],
+      default: [],
+      validate: {
+        validator: (images) => images.length <= 4,
+        message: 'A request can have no more than 4 images',
+      },
     },
     residentId: {
       type: mongoose.Schema.Types.ObjectId,

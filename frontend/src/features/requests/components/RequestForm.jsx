@@ -1,10 +1,13 @@
 import { useState } from 'react'
+import { LoaderCircle, Sparkles } from 'lucide-react'
 import { Button } from '../../../components/ui/button.jsx'
 import { Input } from '../../../components/ui/input.jsx'
 import { RoomNumberField } from '../../../components/RoomNumberField.jsx'
 import { splitRoomNumber } from '../../../lib/roomNumber.js'
+import { triageMaintenanceRequest } from '../services/maintenanceRequestService.js'
 
 const categories = ['Plumbing', 'Electrical', 'HVAC', 'Appliance', 'General']
+const priorities = ['Low', 'Medium', 'High']
 
 export function RequestForm({ request, roomNo, onCancel, onSave }) {
   const initialRoom = splitRoomNumber(request?.roomNo ?? roomNo ?? '')
@@ -13,15 +16,64 @@ export function RequestForm({ request, roomNo, onCancel, onSave }) {
     description: request?.description ?? '',
     category: request?.category ?? 'Plumbing',
     priority: request?.priority ?? 'Medium',
+    phoneNumber: request?.phoneNumber ?? '',
     roomBlock: initialRoom.block,
     roomDigits: initialRoom.digits,
   })
+  const [images, setImages] = useState([])
   const [error, setError] = useState('')
   const [isSaving, setIsSaving] = useState(false)
+  const [isSuggesting, setIsSuggesting] = useState(false)
+  const [aiUnavailable, setAiUnavailable] = useState(false)
+  const [hasAiSuggestion, setHasAiSuggestion] = useState(false)
 
   function updateField(event) {
     const { name, value } = event.target
     setValues((current) => ({ ...current, [name]: value }))
+    if (name === 'description') {
+      setAiUnavailable(false)
+      setHasAiSuggestion(false)
+    }
+  }
+
+  function updateImages(event) {
+    const files = Array.from(event.target.files || [])
+    if (files.length > 4) {
+      setImages([])
+      event.target.value = ''
+      setError('Choose no more than 4 images at a time.')
+      return
+    }
+
+    setError('')
+    setImages(files)
+  }
+
+  async function suggestFields() {
+    setAiUnavailable(false)
+    setIsSuggesting(true)
+    try {
+      const suggestion = await triageMaintenanceRequest(values.description.trim())
+      if (
+        !suggestion.aiAvailable
+        || !categories.includes(suggestion.category)
+        || !priorities.includes(suggestion.priority)
+      ) {
+        setAiUnavailable(true)
+        return
+      }
+
+      setValues((current) => ({
+        ...current,
+        category: suggestion.category,
+        priority: suggestion.priority,
+      }))
+      setHasAiSuggestion(true)
+    } catch {
+      setAiUnavailable(true)
+    } finally {
+      setIsSuggesting(false)
+    }
   }
 
   async function handleSubmit(event) {
@@ -30,7 +82,11 @@ export function RequestForm({ request, roomNo, onCancel, onSave }) {
     setIsSaving(true)
     const { roomBlock, roomDigits, ...requestValues } = values
     try {
-      await onSave({ ...requestValues, roomNo: `${roomBlock}-${roomDigits}` })
+      await onSave({
+        ...requestValues,
+        roomNo: `${roomBlock}-${roomDigits}`,
+        images,
+      })
     } catch (saveError) {
       setError(saveError.message || 'Unable to save this request')
     } finally {
@@ -80,7 +136,36 @@ export function RequestForm({ request, roomNo, onCancel, onSave }) {
             required
             value={values.description}
           />
+          <span className="block text-xs font-normal text-slate-400">
+            Don&apos;t include personal details.
+          </span>
         </label>
+
+        <div className="-mt-2 flex flex-wrap items-center gap-3 sm:col-span-2">
+          <Button
+            className="gap-2"
+            disabled={values.description.trim().length < 20 || isSuggesting}
+            onClick={suggestFields}
+            type="button"
+            variant="outline"
+          >
+            {isSuggesting
+              ? <LoaderCircle aria-hidden="true" className="size-4 animate-spin" />
+              : <Sparkles aria-hidden="true" className="size-4" />}
+            {isSuggesting ? 'Suggesting…' : 'Suggest with AI'}
+          </Button>
+          {aiUnavailable && (
+            <span className="text-xs font-normal text-slate-500" role="status">
+              Couldn&apos;t generate suggestions. Please choose manually.
+            </span>
+          )}
+        </div>
+
+        {hasAiSuggestion && (
+          <span className="w-fit rounded-full bg-indigo-50 px-2 py-0.5 text-[10px] font-semibold text-indigo-600 sm:col-span-2">
+            AI suggested
+          </span>
+        )}
 
         <label className="space-y-2 text-sm font-medium text-slate-700">
           Category
@@ -102,8 +187,37 @@ export function RequestForm({ request, roomNo, onCancel, onSave }) {
             onChange={updateField}
             value={values.priority}
           >
-            {['Low', 'Medium', 'High'].map((priority) => <option key={priority}>{priority}</option>)}
+            {priorities.map((priority) => <option key={priority}>{priority}</option>)}
           </select>
+        </label>
+
+        <label className="space-y-2 text-sm font-medium text-slate-700">
+          Contact phone
+          <Input
+            autoComplete="tel"
+            maxLength={24}
+            name="phoneNumber"
+            onChange={updateField}
+            placeholder="e.g. +1 415 555 2671"
+            required
+            type="tel"
+            value={values.phoneNumber}
+          />
+        </label>
+
+        <label className="space-y-2 text-sm font-medium text-slate-700 sm:col-span-2">
+          Problem images (optional, up to 4)
+          <Input
+            accept="image/jpeg,image/png,image/gif,image/webp"
+            multiple
+            onChange={updateImages}
+            type="file"
+          />
+          {images.length > 0 && (
+            <span className="block text-xs font-normal text-slate-500">
+              Selected: {images.map((image) => image.name).join(', ')}
+            </span>
+          )}
         </label>
 
         <div className="sm:col-span-2">

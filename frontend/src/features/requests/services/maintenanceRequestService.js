@@ -55,18 +55,43 @@ export async function getMaintenanceRequest(id) {
 }
 
 export async function createMaintenanceRequest(values) {
+  const { images = [], ...requestValues } = values
   const request = await apiRequest('/api/requests', {
     method: 'POST',
-    body: JSON.stringify(serializeRequestValues(values)),
+    body: JSON.stringify(serializeRequestValues(requestValues)),
+  })
+  if (images.length > 0) {
+    return uploadMaintenanceRequestImages(request._id || request.id, images)
+  }
+  return normalizeMaintenanceRequest(request)
+}
+
+async function uploadMaintenanceRequestImages(id, images) {
+  const body = new FormData()
+  images.forEach((image) => body.append('images', image))
+  const request = await apiRequest(`/api/requests/${encodeURIComponent(id)}/images`, {
+    method: 'POST',
+    body,
   })
   return normalizeMaintenanceRequest(request)
 }
 
+export function triageMaintenanceRequest(description) {
+  return apiRequest('/api/requests/triage', {
+    method: 'POST',
+    body: JSON.stringify({ description }),
+  })
+}
+
 export async function updateMaintenanceRequest(id, values) {
+  const { images = [], ...requestValues } = values
   const request = await apiRequest(`/api/requests/${encodeURIComponent(id)}`, {
     method: 'PATCH',
-    body: JSON.stringify(serializeRequestValues(values)),
+    body: JSON.stringify(serializeRequestValues(requestValues)),
   })
+  if (images.length > 0) {
+    return uploadMaintenanceRequestImages(id, images)
+  }
   return normalizeMaintenanceRequest(request)
 }
 

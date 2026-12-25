@@ -21,6 +21,7 @@ import {
   TableRow,
 } from '@/components/ui/table'
 import { AdminLayout } from '@/features/admin/components/AdminLayout'
+import { RequestImages } from '@/features/requests/components/RequestImages'
 import {
   getAdminRoomResidents,
   getAdminRoomRequests,
@@ -562,6 +563,8 @@ export function AdminRoomPage() {
                       {selectedRequest.description}
                     </p>
                   </section>
+
+                  <RequestImages images={selectedRequest.images} />
 
                   <section className="space-y-3">
                     <h3 className="text-sm font-semibold">Comments</h3>

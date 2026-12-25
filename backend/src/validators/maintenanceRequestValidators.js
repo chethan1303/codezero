@@ -11,6 +11,7 @@ const createFields = new Set([
   'category',
   'priority',
   'roomNumber',
+  'phoneNumber',
   'aiSuggestion',
   'aiAccepted',
 ])
@@ -20,6 +21,7 @@ const editableFields = new Set([
   'category',
   'priority',
   'roomNumber',
+  'phoneNumber',
 ])
 const queryFields = new Set([
   'status',
@@ -106,6 +108,27 @@ function validateRoomNumber(value, errors, required) {
   return roomNumber
 }
 
+function validatePhoneNumber(value, errors) {
+  if (typeof value !== 'string') {
+    errors.phoneNumber = 'Phone number is required'
+    return undefined
+  }
+
+  const phoneNumber = value.trim()
+  if (!/^\+?[\d\s().-]+$/.test(phoneNumber)) {
+    errors.phoneNumber = 'Phone number must contain only digits and common phone formatting'
+    return undefined
+  }
+
+  const digits = phoneNumber.replace(/\D/g, '')
+  if (digits.length < 7 || digits.length > 15) {
+    errors.phoneNumber = 'Phone number must contain between 7 and 15 digits'
+    return undefined
+  }
+
+  return `${phoneNumber.startsWith('+') ? '+' : ''}${digits}`
+}
+
 export function validateCreateRequestInput(input) {
   const errors = {}
   const body = isRecord(input) ? input : {}
@@ -118,6 +141,7 @@ export function validateCreateRequestInput(input) {
     category: validateCategory(body.category, errors, true),
     priority: validatePriority(body.priority, errors, true),
     roomNumber: validateRoomNumber(body.roomNumber, errors, true),
+    phoneNumber: validatePhoneNumber(body.phoneNumber, errors),
   }
 
   if (body.aiSuggestion !== undefined) {
@@ -155,6 +179,7 @@ export function validateUpdateRequestInput(input) {
   if (Object.hasOwn(body, 'category')) values.category = validateCategory(body.category, errors, true)
   if (Object.hasOwn(body, 'priority')) values.priority = validatePriority(body.priority, errors, true)
   if (Object.hasOwn(body, 'roomNumber')) values.roomNumber = validateRoomNumber(body.roomNumber, errors, true)
+  if (Object.hasOwn(body, 'phoneNumber')) values.phoneNumber = validatePhoneNumber(body.phoneNumber, errors)
 
   return { values, errors }
 }
@@ -170,6 +195,24 @@ export function validateStatusInput(input) {
   }
 
   return { values: { status: body.status }, errors }
+}
+
+export function validateTriageInput(input) {
+  const errors = {}
+  const body = isRecord(input) ? input : {}
+  if (!isRecord(input)) errors.body = 'A JSON object is required'
+  rejectUnknownFields(body, new Set(['description']), errors)
+
+  if (typeof body.description !== 'string' || body.description.trim().length < 20) {
+    errors.description = 'Description must be at least 20 characters'
+  } else if (body.description.trim().length > 2000) {
+    errors.description = 'Description must be no longer than 2000 characters'
+  }
+
+  return {
+    values: { description: typeof body.description === 'string' ? body.description.trim() : undefined },
+    errors,
+  }
 }
 
 export function validateRequestQuery(input) {

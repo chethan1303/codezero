@@ -2,6 +2,56 @@ import assert from 'node:assert/strict'
 import { mock, test } from 'node:test'
 import { getAdminRoomResidents } from '../src/controllers/adminController.js'
 import { User } from '../src/models/User.js'
+import { generateTrendSummary } from '../src/services/trendSummaryService.js'
+
+const sampleStats = {
+  total: 8,
+  byStatus: {
+    Open: 4,
+    'In Progress': 2,
+    Resolved: 1,
+    Closed: 1,
+  },
+  byCategory: {
+    Plumbing: 3,
+    Electrical: 2,
+    HVAC: 1,
+    Appliance: 1,
+    General: 1,
+  },
+  activeHighPriorityCount: 2,
+}
+
+test('admin insights generate a validated AI summary from aggregate statistics', async () => {
+  let promptMessages
+  const result = await generateTrendSummary({
+    getStats: async () => sampleStats,
+    requestCompletion: async (messages) => {
+      promptMessages = messages
+      return '```json\n{"summary":"Six requests are active, including two high-priority items."}\n```'
+    },
+  })
+
+  assert.deepEqual(result, {
+    aiAvailable: true,
+    summary: 'Six requests are active, including two high-priority items.',
+  })
+  assert.deepEqual(JSON.parse(promptMessages[1].content), sampleStats)
+})
+
+test('admin insights fall back to a data-based summary for invalid or unavailable AI output', async () => {
+  for (const response of ['not JSON', '{"summary":""}', undefined]) {
+    const result = await generateTrendSummary({
+      getStats: async () => sampleStats,
+      requestCompletion: async () => response,
+    })
+
+    assert.deepEqual(result, {
+      aiAvailable: false,
+      summary: 'AI trend generation is unavailable. 8 maintenance requests recorded. 6 are active, including 2 high-priority requests.',
+    })
+  }
+})
 
 function createResponse() {
   return {

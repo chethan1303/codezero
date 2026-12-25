@@ -2,6 +2,7 @@ import { useEffect, useState } from 'react'
 import { ArrowUpRight, Bell, MessageSquare, Pencil, Send, Trash2 } from 'lucide-react'
 import { Button } from '../../../components/ui/button.jsx'
 import { RequestHistory } from './RequestHistory.jsx'
+import { RequestImages } from './RequestImages.jsx'
 import {
   createMaintenanceRequestComment,
   listMaintenanceRequestComments,
@@ -125,6 +126,7 @@ function RequestCard({ request, onDelete, onEdit, onTransition, onLoadHistory, n
           </div>
           <h3 className="text-base font-semibold text-slate-900">{request.title}</h3>
           <p className="mt-1 line-clamp-2 text-sm leading-6 text-slate-500">{request.description}</p>
+          <RequestImages images={request.images} />
         </div>
         <div className="flex shrink-0 flex-wrap items-center gap-2">
           {request.status === 'Open' && (
